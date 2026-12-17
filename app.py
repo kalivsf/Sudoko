@@ -32,7 +32,7 @@ THEMES = {
         "fixed_bg": "#e2e8f0",
         "fixed_text": "#0f172a",
         "player_text": "#1d4ed8",
-        "selected_bg": "#dbeafe",
+        "selected_bg": "#bfdbfe",
         "selected_border": "#2563eb",
         "error_bg": "#fee2e2",
         "error_text": "#b91c1c",
@@ -58,7 +58,7 @@ THEMES = {
         "fixed_bg": "#1e293b",
         "fixed_text": "#f8fafc",
         "player_text": "#60a5fa",
-        "selected_bg": "#1d4ed8",
+        "selected_bg": "#1e3a8a",
         "selected_border": "#93c5fd",
         "error_bg": "#450a0a",
         "error_text": "#fca5a5",
@@ -184,207 +184,26 @@ def init_game():
         st.session_state.best_time = load_record()
 
 
-if "theme_name" not in st.session_state:
-    st.session_state.theme_name = "Claro"
+if "theme_select" not in st.session_state:
+    st.session_state.theme_select = "Claro"
 
 if "board" not in st.session_state:
     init_game()
 
-# Captura clique ou toque direto em uma célula via query_params (?cell=r_c)
-if "cell" in st.query_params:
-    raw_cell = st.query_params["cell"]
-    st.query_params.clear()
-    try:
-        r_str, c_str = raw_cell.split("_")
-        r_idx, c_idx = int(r_str), int(c_str)
-        if (
-            st.session_state.status == "playing"
-            and 0 <= r_idx < 9
-            and 0 <= c_idx < 9
-            and not st.session_state.fixed[r_idx][c_idx]
-        ):
-            st.session_state.selected = (r_idx, c_idx)
-            st.session_state.last_msg = ""
-    except ValueError:
-        pass
-
-t = THEMES[st.session_state.theme_name]
-
-
-# ==========================================
-# CSS TEMÁTICO (CLARO / ESCURO + TOUCH)
-# ==========================================
-st.markdown(
-    f"""
-    <style>
-        .stApp {{
-            background-color: {t["bg"]};
-            color: {t["text"]};
-        }}
-        .main .block-container {{
-            padding-top: 1.1rem;
-            padding-bottom: 2rem;
-            max-width: 500px;
-        }}
-        .header-wrap {{
-            background-color: {t["card"]};
-            border: 1px solid {t["border_card"]};
-            border-radius: 12px;
-            padding: 10px 14px;
-            margin-bottom: 10px;
-        }}
-        .game-title {{
-            font-size: 1.4rem;
-            font-weight: 800;
-            color: {t["text"]};
-            margin: 0;
-            line-height: 1.2;
-        }}
-        .game-sub {{
-            font-size: 0.8rem;
-            color: {t["muted"]};
-            margin: 2px 0 0 0;
-        }}
-        .stat-box {{
-            background-color: {t["card"]};
-            border: 1px solid {t["border_card"]};
-            border-radius: 10px;
-            padding: 7px 6px;
-            text-align: center;
-        }}
-        .stat-label {{
-            font-size: 0.68rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            color: {t["muted"]};
-        }}
-        .stat-val {{
-            font-size: 1.05rem;
-            font-weight: 800;
-            color: {t["text"]};
-            margin-top: 2px;
-        }}
-        .board-shell {{
-            background-color: {t["grid_outer"]};
-            padding: 4px;
-            border-radius: 10px;
-            margin: 10px 0 12px 0;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
-        }}
-        .board-grid {{
-            display: grid;
-            grid-template-columns: repeat(9, 1fr);
-            background-color: {t["grid_inner"]};
-            gap: 1px;
-            border: 2px solid {t["grid_outer"]};
-        }}
-        .cell-link {{
-            text-decoration: none !important;
-            display: block;
-            width: 100%;
-            height: 100%;
-        }}
-        .cell-box {{
-            aspect-ratio: 1 / 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: clamp(1rem, 3.8vw, 1.35rem);
-            user-select: none;
-            background-color: {t["cell_bg"]};
-            color: {t["player_text"]};
-            font-weight: 600;
-            cursor: pointer;
-        }}
-        .cell-box:hover {{
-            filter: brightness(0.95);
-        }}
-        .cell-fixed {{
-            background-color: {t["fixed_bg"]};
-            color: {t["fixed_text"]};
-            font-weight: 800;
-            cursor: default;
-        }}
-        .cell-selected {{
-            background-color: {t["selected_bg"]} !important;
-            outline: 2px solid {t["selected_border"]};
-            outline-offset: -2px;
-            z-index: 2;
-        }}
-        .cell-error {{
-            background-color: {t["error_bg"]} !important;
-            color: {t["error_text"]} !important;
-            outline: 2px solid {t["error_border"]};
-            outline-offset: -2px;
-            font-weight: 800;
-            z-index: 3;
-        }}
-        .b-right-thick {{
-            border-right: 3px solid {t["grid_outer"]} !important;
-        }}
-        .b-bottom-thick {{
-            border-bottom: 3px solid {t["grid_outer"]} !important;
-        }}
-        /* Barra única numérica logo abaixo do tabuleiro */
-        div[data-testid="stButton"] > button {{
-            width: 100%;
-            min-height: 44px;
-            padding: 2px 4px !important;
-            font-size: 1rem !important;
-            font-weight: 700 !important;
-            border-radius: 8px !important;
-            background-color: {t["btn_bg"]} !important;
-            color: {t["text"]} !important;
-            border: 1px solid {t["border_card"]} !important;
-        }}
-        div[data-testid="stButton"] > button:hover {{
-            background-color: {t["btn_hover"]} !important;
-        }}
-        div[data-testid="stButton"] > button[kind="primary"] {{
-            background-color: {t["accent"]} !important;
-            color: {t["accent_text"]} !important;
-            border-color: {t["accent"]} !important;
-        }}
-        div[data-testid="column"] {{
-            padding: 2px !important;
-        }}
-        .banner-ok {{
-            background-color: {t["banner_ok_bg"]};
-            color: {t["banner_ok_text"]};
-            border: 1px solid {t["banner_ok_text"]};
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-            font-weight: 800;
-            margin: 10px 0;
-        }}
-        .banner-err {{
-            background-color: {t["banner_err_bg"]};
-            color: {t["banner_err_text"]};
-            border: 1px solid {t["banner_err_text"]};
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-            font-weight: 800;
-            margin: 10px 0;
-        }}
-        .section-caption {{
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: {t["muted"]};
-            margin: 6px 0 4px 0;
-            text-align: center;
-        }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+t = THEMES[st.session_state.theme_select]
 
 
 # ==========================================
 # AÇÕES DO JOGO
 # ==========================================
+def select_cell(r: int, c: int):
+    if st.session_state.status != "playing":
+        return
+    if not st.session_state.fixed[r][c]:
+        st.session_state.selected = (r, c)
+        st.session_state.last_msg = ""
+
+
 def check_victory():
     for r in range(9):
         for c in range(9):
@@ -487,6 +306,147 @@ def use_hint():
 
 
 # ==========================================
+# CSS TEMÁTICO (CLARO / ESCURO + TOUCH)
+# ==========================================
+st.markdown(
+    f"""
+    <style>
+        .stApp {{
+            background-color: {t["bg"]};
+            color: {t["text"]};
+        }}
+        .main .block-container {{
+            padding-top: 1.1rem;
+            padding-bottom: 2rem;
+            max-width: 500px;
+        }}
+        .header-wrap {{
+            background-color: {t["card"]};
+            border: 1px solid {t["border_card"]};
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+        }}
+        .game-title {{
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: {t["text"]};
+            margin: 0;
+            line-height: 1.2;
+        }}
+        .game-sub {{
+            font-size: 0.8rem;
+            color: {t["muted"]};
+            margin: 2px 0 0 0;
+        }}
+        .stat-box {{
+            background-color: {t["card"]};
+            border: 1px solid {t["border_card"]};
+            border-radius: 10px;
+            padding: 7px 6px;
+            text-align: center;
+        }}
+        .stat-label {{
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: {t["muted"]};
+        }}
+        .stat-val {{
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: {t["text"]};
+            margin-top: 2px;
+        }}
+        /* Moldura externa do tabuleiro 9x9 */
+        .board-frame {{
+            background-color: {t["grid_outer"]};
+            padding: 4px;
+            border-radius: 10px;
+            margin: 10px 0 12px 0;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+        }}
+        .board-row-gap {{
+            height: 5px;
+        }}
+        /* Botões padrão (teclado e ações) */
+        div[data-testid="stButton"] > button {{
+            width: 100%;
+            min-height: 44px;
+            padding: 2px 4px !important;
+            font-size: 1rem !important;
+            font-weight: 700 !important;
+            border-radius: 8px !important;
+            background-color: {t["btn_bg"]} !important;
+            color: {t["text"]} !important;
+            border: 1px solid {t["border_card"]} !important;
+        }}
+        div[data-testid="stButton"] > button:hover {{
+            background-color: {t["btn_hover"]} !important;
+        }}
+        div[data-testid="stButton"] > button[kind="primary"] {{
+            background-color: {t["accent"]} !important;
+            color: {t["accent_text"]} !important;
+            border-color: {t["accent"]} !important;
+        }}
+        /* Células do tabuleiro via stHorizontalBlock com classe .sudoku-row */
+        div[data-testid="stHorizontalBlock"].sudoku-row {{
+            gap: 2px !important;
+            margin-bottom: 2px !important;
+        }}
+        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"] {{
+            padding: 0px !important;
+        }}
+        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"]:nth-child(3),
+        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"]:nth-child(6) {{
+            margin-right: 5px !important;
+        }}
+        div[data-testid="stHorizontalBlock"].sudoku-row button {{
+            aspect-ratio: 1 / 1 !important;
+            min-height: 36px !important;
+            height: 100% !important;
+            padding: 0px !important;
+            border-radius: 4px !important;
+            font-size: clamp(0.95rem, 3.6vw, 1.3rem) !important;
+        }}
+        div[data-testid="stColumn"] {{
+            padding: 2px !important;
+        }}
+        .banner-ok {{
+            background-color: {t["banner_ok_bg"]};
+            color: {t["banner_ok_text"]};
+            border: 1px solid {t["banner_ok_text"]};
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            font-weight: 800;
+            margin: 10px 0;
+        }}
+        .banner-err {{
+            background-color: {t["banner_err_bg"]};
+            color: {t["banner_err_text"]};
+            border: 1px solid {t["banner_err_text"]};
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            font-weight: 800;
+            margin: 10px 0;
+        }}
+        .section-caption {{
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: {t["muted"]};
+            margin: 6px 0 4px 0;
+            text-align: center;
+        }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# ==========================================
 # CABEÇALHO + SELETOR DE TEMA
 # ==========================================
 h_left, h_right = st.columns([2.2, 1.3])
@@ -499,15 +459,12 @@ with h_left:
         unsafe_allow_html=True,
     )
 with h_right:
-    chosen_theme = st.selectbox(
+    st.selectbox(
         "Tema",
         options=["Claro", "Escuro"],
-        index=0 if st.session_state.theme_name == "Claro" else 1,
+        key="theme_select",
         label_visibility="collapsed",
     )
-    if chosen_theme != st.session_state.theme_name:
-        st.session_state.theme_name = chosen_theme
-        st.rerun()
 
 
 # ==========================================
@@ -515,7 +472,7 @@ with h_right:
 # ==========================================
 @st.fragment(run_every=1)
 def live_metrics_bar():
-    cur_theme = THEMES[st.session_state.theme_name]
+    cur_theme = THEMES[st.session_state.theme_select]
     if st.session_state.end_time is not None:
         elapsed = st.session_state.end_time - st.session_state.start_time
     else:
@@ -528,152 +485,4 @@ def live_metrics_bar():
     with m1:
         st.markdown(
             f"<div class='stat-box'><div class='stat-label'>Tempo</div>"
-            f"<div class='stat-val'>{format_time(elapsed)}</div></div>",
-            unsafe_allow_html=True,
-        )
-    with m2:
-        st.markdown(
-            f"<div class='stat-box'><div class='stat-label'>Recorde</div>"
-            f"<div class='stat-val'>{format_time(st.session_state.best_time)}</div></div>",
-            unsafe_allow_html=True,
-        )
-    with m3:
-        st.markdown(
-            f"<div class='stat-box'><div class='stat-label'>Erros Rest.</div>"
-            f"<div class='stat-val' style='color:{err_color};'>{errors_left}/{MAX_ERRORS}</div></div>",
-            unsafe_allow_html=True,
-        )
-    with m4:
-        st.markdown(
-            f"<div class='stat-box'><div class='stat-label'>Dicas</div>"
-            f"<div class='stat-val'>{st.session_state.hints_left}/{MAX_HINTS}</div></div>",
-            unsafe_allow_html=True,
-        )
-
-
-live_metrics_bar()
-
-# ==========================================
-# AVISOS DE STATUS / FIM DE JOGO / RECORDE
-# ==========================================
-final_elapsed = (
-    st.session_state.end_time - st.session_state.start_time
-    if st.session_state.end_time is not None
-    else time.time() - st.session_state.start_time
-)
-
-if st.session_state.status == "gameover":
-    st.markdown(
-        "<div class='banner-err'>❌ Fim de jogo! Você atingiu o limite de 3 erros.</div>",
-        unsafe_allow_html=True,
-    )
-elif st.session_state.status == "won":
-    if st.session_state.new_record:
-        st.markdown(
-            f"<div class='banner-ok'>🏆 Novo recorde! Concluído em {format_time(final_elapsed)}</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f"<div class='banner-ok'>🎉 Parabéns! Concluído em {format_time(final_elapsed)}</div>",
-            unsafe_allow_html=True,
-        )
-elif st.session_state.last_msg:
-    if "Erro" in st.session_state.last_msg:
-        st.markdown(
-            f"<div class='banner-err'>{st.session_state.last_msg}</div>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.info(st.session_state.last_msg)
-
-# ==========================================
-# TABULEIRO CLICÁVEL / TOUCH 9x9
-# ==========================================
-cells_html = []
-for r in range(9):
-    for c in range(9):
-        val = st.session_state.board[r][c]
-        is_fixed = st.session_state.fixed[r][c]
-        is_error = st.session_state.errors_map[r][c]
-        is_selected = st.session_state.selected == (r, c)
-
-        classes = ["cell-box"]
-        if is_fixed:
-            classes.append("cell-fixed")
-        if is_selected:
-            classes.append("cell-selected")
-        if is_error:
-            classes.append("cell-error")
-        if c in (2, 5):
-            classes.append("b-right-thick")
-        if r in (2, 5):
-            classes.append("b-bottom-thick")
-
-        display_char = str(val) if val != 0 else ("•" if is_selected else "&nbsp;")
-        box_html = f"<div class='{' '.join(classes)}'>{display_char}</div>"
-
-        if not is_fixed and st.session_state.status == "playing":
-            cells_html.append(
-                f"<a class='cell-link' href='?cell={r}_{c}' target='_self'>{box_html}</a>"
-            )
-        else:
-            cells_html.append(box_html)
-
-st.markdown(
-    f"<div class='board-shell'><div class='board-grid'>{''.join(cells_html)}</div></div>",
-    unsafe_allow_html=True,
-)
-
-# ==========================================
-# BARRA ÚNICA DE NÚMEROS LOGO ABAIXO DO JOGO
-# ==========================================
-sel_text = (
-    f"Célula ativa: Linha {st.session_state.selected[0] + 1}, Coluna {st.session_state.selected[1] + 1}"
-    if st.session_state.selected
-    else "Nenhuma célula vazia selecionada"
-)
-st.markdown(f"<div class='section-caption'>{sel_text}</div>", unsafe_allow_html=True)
-
-bar_cols = st.columns(10)
-for n in range(1, 10):
-    with bar_cols[n - 1]:
-        st.button(
-            str(n),
-            key=f"bar_num_{n}",
-            disabled=(st.session_state.status != "playing"),
-            on_click=place_number,
-            args=(n,),
-        )
-with bar_cols[9]:
-    st.button(
-        "⌫",
-        key="bar_clear",
-        help="Limpar célula selecionada",
-        disabled=(st.session_state.status != "playing"),
-        on_click=place_number,
-        args=(0,),
-    )
-
-# ==========================================
-# AÇÕES INFERIORES: DICA E REINICIAR
-# ==========================================
-st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-a1, a2 = st.columns(2)
-with a1:
-    st.button(
-        f"💡 Dica ({st.session_state.hints_left})",
-        key="btn_hint_main",
-        disabled=(
-            st.session_state.status != "playing"
-            or st.session_state.hints_left <= 0
-        ),
-        on_click=use_hint,
-    )
-with a2:
-    st.button(
-        "🔄 Reiniciar Jogo",
-        key="btn_reset_main",
-        type="primary",
-        on_click=init_game,
-    )
+            f"<div class='stat-val'>{format_time(elapsed)}</div></div>
