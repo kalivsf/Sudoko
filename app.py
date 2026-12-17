@@ -100,7 +100,7 @@ def save_record(seconds: float):
 def format_time(seconds: float | None) -> str:
     if seconds is None:
         return "--:--"
-    total = int(seconds)
+    total = max(0, int(seconds))
     mins, secs = divmod(total, 60)
     return f"{mins:02d}:{secs:02d}"
 
@@ -190,6 +190,24 @@ if "theme_name" not in st.session_state:
 if "board" not in st.session_state:
     init_game()
 
+# Captura clique ou toque direto em uma célula via query_params (?cell=r_c)
+if "cell" in st.query_params:
+    raw_cell = st.query_params["cell"]
+    st.query_params.clear()
+    try:
+        r_str, c_str = raw_cell.split("_")
+        r_idx, c_idx = int(r_str), int(c_str)
+        if (
+            st.session_state.status == "playing"
+            and 0 <= r_idx < 9
+            and 0 <= c_idx < 9
+            and not st.session_state.fixed[r_idx][c_idx]
+        ):
+            st.session_state.selected = (r_idx, c_idx)
+            st.session_state.last_msg = ""
+    except ValueError:
+        pass
+
 t = THEMES[st.session_state.theme_name]
 
 
@@ -204,7 +222,7 @@ st.markdown(
             color: {t["text"]};
         }}
         .main .block-container {{
-            padding-top: 1.25rem;
+            padding-top: 1.1rem;
             padding-bottom: 2rem;
             max-width: 500px;
         }}
@@ -212,18 +230,18 @@ st.markdown(
             background-color: {t["card"]};
             border: 1px solid {t["border_card"]};
             border-radius: 12px;
-            padding: 12px 14px;
-            margin-bottom: 12px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
         }}
         .game-title {{
-            font-size: 1.45rem;
+            font-size: 1.4rem;
             font-weight: 800;
             color: {t["text"]};
             margin: 0;
             line-height: 1.2;
         }}
         .game-sub {{
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             color: {t["muted"]};
             margin: 2px 0 0 0;
         }}
@@ -251,7 +269,7 @@ st.markdown(
             background-color: {t["grid_outer"]};
             padding: 4px;
             border-radius: 10px;
-            margin: 10px 0 14px 0;
+            margin: 10px 0 12px 0;
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
         }}
         .board-grid {{
@@ -260,6 +278,12 @@ st.markdown(
             background-color: {t["grid_inner"]};
             gap: 1px;
             border: 2px solid {t["grid_outer"]};
+        }}
+        .cell-link {{
+            text-decoration: none !important;
+            display: block;
+            width: 100%;
+            height: 100%;
         }}
         .cell-box {{
             aspect-ratio: 1 / 1;
@@ -271,11 +295,16 @@ st.markdown(
             background-color: {t["cell_bg"]};
             color: {t["player_text"]};
             font-weight: 600;
+            cursor: pointer;
+        }}
+        .cell-box:hover {{
+            filter: brightness(0.95);
         }}
         .cell-fixed {{
             background-color: {t["fixed_bg"]};
             color: {t["fixed_text"]};
             font-weight: 800;
+            cursor: default;
         }}
         .cell-selected {{
             background-color: {t["selected_bg"]} !important;
@@ -297,11 +326,11 @@ st.markdown(
         .b-bottom-thick {{
             border-bottom: 3px solid {t["grid_outer"]} !important;
         }}
-        /* Botões Streamlit para seleção de linha/coluna ou teclado touch */
+        /* Barra única numérica logo abaixo do tabuleiro */
         div[data-testid="stButton"] > button {{
             width: 100%;
             min-height: 44px;
-            padding: 2px 6px !important;
+            padding: 2px 4px !important;
             font-size: 1rem !important;
             font-weight: 700 !important;
             border-radius: 8px !important;
@@ -344,7 +373,7 @@ st.markdown(
             font-size: 0.82rem;
             font-weight: 700;
             color: {t["muted"]};
-            margin: 8px 0 4px 0;
+            margin: 6px 0 4px 0;
             text-align: center;
         }}
     </style>
@@ -381,7 +410,7 @@ def place_number(num: int):
     if st.session_state.status != "playing":
         return
     if st.session_state.selected is None:
-        st.session_state.last_msg = "Selecione uma linha e coluna vazia primeiro."
+        st.session_state.last_msg = "Clique ou toque em uma célula vazia primeiro."
         return
 
     r, c = st.session_state.selected
@@ -465,7 +494,7 @@ with h_left:
     st.markdown(
         "<div class='header-wrap'>"
         "<div class='game-title'>🧩 Sudoku</div>"
-        "<div class='game-sub'>Grade 9×9 • 9 blocos de 3×3</div>"
+        "<div class='game-sub'>Clique ou toque na célula e escolha o número abaixo</div>"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -480,46 +509,59 @@ with h_right:
         st.session_state.theme_name = chosen_theme
         st.rerun()
 
-# ==========================================
-# MÉTRICAS (TEMPO, RECORDE, ERROS, DICAS)
-# ==========================================
-elapsed_now = (
-    st.session_state.end_time - st.session_state.start_time
-    if st.session_state.end_time is not None
-    else time.time() - st.session_state.start_time
-)
-errors_left = max(0, MAX_ERRORS - st.session_state.errors)
 
-s1, s2, s3, s4 = st.columns(4)
-with s1:
-    st.markdown(
-        f"<div class='stat-box'><div class='stat-label'>Tempo</div>"
-        f"<div class='stat-val'>{format_time(elapsed_now)}</div></div>",
-        unsafe_allow_html=True,
-    )
-with s2:
-    st.markdown(
-        f"<div class='stat-box'><div class='stat-label'>Recorde</div>"
-        f"<div class='stat-val'>{format_time(st.session_state.best_time)}</div></div>",
-        unsafe_allow_html=True,
-    )
-with s3:
-    err_color = t["error_text"] if errors_left <= 1 else t["text"]
-    st.markdown(
-        f"<div class='stat-box'><div class='stat-label'>Erros Rest.</div>"
-        f"<div class='stat-val' style='color:{err_color};'>{errors_left}/{MAX_ERRORS}</div></div>",
-        unsafe_allow_html=True,
-    )
-with s4:
-    st.markdown(
-        f"<div class='stat-box'><div class='stat-label'>Dicas</div>"
-        f"<div class='stat-val'>{st.session_state.hints_left}/{MAX_HINTS}</div></div>",
-        unsafe_allow_html=True,
-    )
+# ==========================================
+# PAINEL EM TEMPO REAL (TEMPO A CADA 1s)
+# ==========================================
+@st.fragment(run_every=1)
+def live_metrics_bar():
+    cur_theme = THEMES[st.session_state.theme_name]
+    if st.session_state.end_time is not None:
+        elapsed = st.session_state.end_time - st.session_state.start_time
+    else:
+        elapsed = time.time() - st.session_state.start_time
+
+    errors_left = max(0, MAX_ERRORS - st.session_state.errors)
+    err_color = cur_theme["error_text"] if errors_left <= 1 else cur_theme["text"]
+
+    m1, m2, m3, m4 = st.columns(4)
+    with m1:
+        st.markdown(
+            f"<div class='stat-box'><div class='stat-label'>Tempo</div>"
+            f"<div class='stat-val'>{format_time(elapsed)}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with m2:
+        st.markdown(
+            f"<div class='stat-box'><div class='stat-label'>Recorde</div>"
+            f"<div class='stat-val'>{format_time(st.session_state.best_time)}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with m3:
+        st.markdown(
+            f"<div class='stat-box'><div class='stat-label'>Erros Rest.</div>"
+            f"<div class='stat-val' style='color:{err_color};'>{errors_left}/{MAX_ERRORS}</div></div>",
+            unsafe_allow_html=True,
+        )
+    with m4:
+        st.markdown(
+            f"<div class='stat-box'><div class='stat-label'>Dicas</div>"
+            f"<div class='stat-val'>{st.session_state.hints_left}/{MAX_HINTS}</div></div>",
+            unsafe_allow_html=True,
+        )
+
+
+live_metrics_bar()
 
 # ==========================================
 # AVISOS DE STATUS / FIM DE JOGO / RECORDE
 # ==========================================
+final_elapsed = (
+    st.session_state.end_time - st.session_state.start_time
+    if st.session_state.end_time is not None
+    else time.time() - st.session_state.start_time
+)
+
 if st.session_state.status == "gameover":
     st.markdown(
         "<div class='banner-err'>❌ Fim de jogo! Você atingiu o limite de 3 erros.</div>",
@@ -528,12 +570,12 @@ if st.session_state.status == "gameover":
 elif st.session_state.status == "won":
     if st.session_state.new_record:
         st.markdown(
-            f"<div class='banner-ok'>🏆 Novo recorde! Concluído em {format_time(elapsed_now)}</div>",
+            f"<div class='banner-ok'>🏆 Novo recorde! Concluído em {format_time(final_elapsed)}</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            f"<div class='banner-ok'>🎉 Parabéns! Concluído em {format_time(elapsed_now)}</div>",
+            f"<div class='banner-ok'>🎉 Parabéns! Concluído em {format_time(final_elapsed)}</div>",
             unsafe_allow_html=True,
         )
 elif st.session_state.last_msg:
@@ -546,7 +588,7 @@ elif st.session_state.last_msg:
         st.info(st.session_state.last_msg)
 
 # ==========================================
-# TABULEIRO VISUAL 9x9 EM GRADE CLÁSSICA
+# TABULEIRO CLICÁVEL / TOUCH 9x9
 # ==========================================
 cells_html = []
 for r in range(9):
@@ -569,9 +611,14 @@ for r in range(9):
             classes.append("b-bottom-thick")
 
         display_char = str(val) if val != 0 else ("•" if is_selected else "&nbsp;")
-        cells_html.append(
-            f"<div class='{' '.join(classes)}'>{display_char}</div>"
-        )
+        box_html = f"<div class='{' '.join(classes)}'>{display_char}</div>"
+
+        if not is_fixed and st.session_state.status == "playing":
+            cells_html.append(
+                f"<a class='cell-link' href='?cell={r}_{c}' target='_self'>{box_html}</a>"
+            )
+        else:
+            cells_html.append(box_html)
 
 st.markdown(
     f"<div class='board-shell'><div class='board-grid'>{''.join(cells_html)}</div></div>",
@@ -579,58 +626,29 @@ st.markdown(
 )
 
 # ==========================================
-# SELETOR DE CÉLULA (LINHA 1-9 + COLUNA 1-9)
+# BARRA ÚNICA DE NÚMEROS LOGO ABAIXO DO JOGO
 # ==========================================
-cur_r, cur_c = st.session_state.selected if st.session_state.selected else (0, 0)
-st.markdown(
-    f"<div class='section-caption'>Selecionar Célula — Linha: {cur_r + 1} | Coluna: {cur_c + 1}</div>",
-    unsafe_allow_html=True,
+sel_text = (
+    f"Célula ativa: Linha {st.session_state.selected[0] + 1}, Coluna {st.session_state.selected[1] + 1}"
+    if st.session_state.selected
+    else "Nenhuma célula vazia selecionada"
 )
+st.markdown(f"<div class='section-caption'>{sel_text}</div>", unsafe_allow_html=True)
 
-row_cols = st.columns(9)
-for r_idx in range(9):
-    with row_cols[r_idx]:
-        st.button(
-            f"L{r_idx + 1}",
-            key=f"sel_row_{r_idx}",
-            type="primary" if cur_r == r_idx else "secondary",
-            disabled=(st.session_state.status != "playing"),
-            on_click=lambda rr=r_idx: st.session_state.update(
-                selected=(rr, cur_c), last_msg=""
-            ),
-        )
-
-col_cols = st.columns(9)
-for c_idx in range(9):
-    with col_cols[c_idx]:
-        st.button(
-            f"C{c_idx + 1}",
-            key=f"sel_col_{c_idx}",
-            type="primary" if cur_c == c_idx else "secondary",
-            disabled=(st.session_state.status != "playing"),
-            on_click=lambda cc=c_idx: st.session_state.update(
-                selected=(cur_r, cc), last_msg=""
-            ),
-        )
-
-# ==========================================
-# TECLADO NUMÉRICO (1 A 9 + LIMPAR)
-# ==========================================
-st.markdown("<div class='section-caption'>Preencher Número</div>", unsafe_allow_html=True)
-num_cols = st.columns(10)
+bar_cols = st.columns(10)
 for n in range(1, 10):
-    with num_cols[n - 1]:
+    with bar_cols[n - 1]:
         st.button(
             str(n),
-            key=f"btn_num_{n}",
+            key=f"bar_num_{n}",
             disabled=(st.session_state.status != "playing"),
             on_click=place_number,
             args=(n,),
         )
-with num_cols[9]:
+with bar_cols[9]:
     st.button(
         "⌫",
-        key="btn_clear",
+        key="bar_clear",
         help="Limpar célula selecionada",
         disabled=(st.session_state.status != "playing"),
         on_click=place_number,
