@@ -308,181 +308,72 @@ def use_hint():
 # ==========================================
 # CSS TEMÁTICO (CLARO / ESCURO + TOUCH)
 # ==========================================
-st.markdown(
-    f"""
-    <style>
-        .stApp {{
-            background-color: {t["bg"]};
-            color: {t["text"]};
-        }}
-        .main .block-container {{
-            padding-top: 1.1rem;
-            padding-bottom: 2rem;
-            max-width: 500px;
-        }}
-        .header-wrap {{
-            background-color: {t["card"]};
-            border: 1px solid {t["border_card"]};
-            border-radius: 12px;
-            padding: 10px 14px;
-            margin-bottom: 10px;
-        }}
-        .game-title {{
-            font-size: 1.4rem;
-            font-weight: 800;
-            color: {t["text"]};
-            margin: 0;
-            line-height: 1.2;
-        }}
-        .game-sub {{
-            font-size: 0.8rem;
-            color: {t["muted"]};
-            margin: 2px 0 0 0;
-        }}
-        .stat-box {{
-            background-color: {t["card"]};
-            border: 1px solid {t["border_card"]};
-            border-radius: 10px;
-            padding: 7px 6px;
-            text-align: center;
-        }}
-        .stat-label {{
-            font-size: 0.68rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            color: {t["muted"]};
-        }}
-        .stat-val {{
-            font-size: 1.05rem;
-            font-weight: 800;
-            color: {t["text"]};
-            margin-top: 2px;
-        }}
-        /* Moldura externa do tabuleiro 9x9 */
-        .board-frame {{
-            background-color: {t["grid_outer"]};
-            padding: 4px;
-            border-radius: 10px;
-            margin: 10px 0 12px 0;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
-        }}
-        .board-row-gap {{
-            height: 5px;
-        }}
-        /* Botões padrão (teclado e ações) */
-        div[data-testid="stButton"] > button {{
-            width: 100%;
-            min-height: 44px;
-            padding: 2px 4px !important;
-            font-size: 1rem !important;
-            font-weight: 700 !important;
-            border-radius: 8px !important;
-            background-color: {t["btn_bg"]} !important;
-            color: {t["text"]} !important;
-            border: 1px solid {t["border_card"]} !important;
-        }}
-        div[data-testid="stButton"] > button:hover {{
-            background-color: {t["btn_hover"]} !important;
-        }}
-        div[data-testid="stButton"] > button[kind="primary"] {{
-            background-color: {t["accent"]} !important;
-            color: {t["accent_text"]} !important;
-            border-color: {t["accent"]} !important;
-        }}
-        /* Células do tabuleiro via stHorizontalBlock com classe .sudoku-row */
-        div[data-testid="stHorizontalBlock"].sudoku-row {{
-            gap: 2px !important;
-            margin-bottom: 2px !important;
-        }}
-        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"] {{
-            padding: 0px !important;
-        }}
-        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"]:nth-child(3),
-        div[data-testid="stHorizontalBlock"].sudoku-row div[data-testid="column"]:nth-child(6) {{
-            margin-right: 5px !important;
-        }}
-        div[data-testid="stHorizontalBlock"].sudoku-row button {{
-            aspect-ratio: 1 / 1 !important;
-            min-height: 36px !important;
-            height: 100% !important;
-            padding: 0px !important;
-            border-radius: 4px !important;
-            font-size: clamp(0.95rem, 3.6vw, 1.3rem) !important;
-        }}
-        div[data-testid="stColumn"] {{
-            padding: 2px !important;
-        }}
-        .banner-ok {{
-            background-color: {t["banner_ok_bg"]};
-            color: {t["banner_ok_text"]};
-            border: 1px solid {t["banner_ok_text"]};
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-            font-weight: 800;
-            margin: 10px 0;
-        }}
-        .banner-err {{
-            background-color: {t["banner_err_bg"]};
-            color: {t["banner_err_text"]};
-            border: 1px solid {t["banner_err_text"]};
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-            font-weight: 800;
-            margin: 10px 0;
-        }}
-        .section-caption {{
-            font-size: 0.82rem;
-            font-weight: 700;
-            color: {t["muted"]};
-            margin: 6px 0 4px 0;
-            text-align: center;
-        }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ==========================================
-# CABEÇALHO + SELETOR DE TEMA
-# ==========================================
-h_left, h_right = st.columns([2.2, 1.3])
-with h_left:
-    st.markdown(
-        "<div class='header-wrap'>"
-        "<div class='game-title'>🧩 Sudoku</div>"
-        "<div class='game-sub'>Clique ou toque na célula e escolha o número abaixo</div>"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-with h_right:
-    st.selectbox(
-        "Tema",
-        options=["Claro", "Escuro"],
-        key="theme_select",
-        label_visibility="collapsed",
-    )
-
-
-# ==========================================
-# PAINEL EM TEMPO REAL (TEMPO A CADA 1s)
-# ==========================================
-@st.fragment(run_every=1)
-def live_metrics_bar():
-    cur_theme = THEMES[st.session_state.theme_select]
-    if st.session_state.end_time is not None:
-        elapsed = st.session_state.end_time - st.session_state.start_time
-    else:
-        elapsed = time.time() - st.session_state.start_time
-
-    errors_left = max(0, MAX_ERRORS - st.session_state.errors)
-    err_color = cur_theme["error_text"] if errors_left <= 1 else cur_theme["text"]
-
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        st.markdown(
-            f"<div class='stat-box'><div class='stat-label'>Tempo</div>"
-            f"<div class='stat-val'>{format_time(elapsed)}</div></div>
+css_template = """
+<style>
+    .stApp {
+        background-color: __BG__;
+        color: __TEXT__;
+    }
+    .main .block-container {
+        padding-top: 1.1rem;
+        padding-bottom: 2rem;
+        max-width: 500px;
+    }
+    .header-wrap {
+        background-color: __CARD__;
+        border: 1px solid __BORDER_CARD__;
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin-bottom: 10px;
+    }
+    .game-title {
+        font-size: 1.4rem;
+        font-weight: 800;
+        color: __TEXT__;
+        margin: 0;
+        line-height: 1.2;
+    }
+    .game-sub {
+        font-size: 0.8rem;
+        color: __MUTED__;
+        margin: 2px 0 0 0;
+    }
+    .stat-box {
+        background-color: __CARD__;
+        border: 1px solid __BORDER_CARD__;
+        border-radius: 10px;
+        padding: 7px 6px;
+        text-align: center;
+    }
+    .stat-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: __MUTED__;
+    }
+    .stat-val {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: __TEXT__;
+        margin-top: 2px;
+    }
+    .board-frame {
+        background-color: __GRID_OUTER__;
+        padding: 4px;
+        border-radius: 10px;
+        margin: 10px 0 12px 0;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+    }
+    .board-row-gap {
+        height: 5px;
+    }
+    div[data-testid="stButton"] > button {
+        width: 100%;
+        min-height: 44px;
+        padding: 2px 4px !important;
+        font-size: 1rem !important;
+        font-weight: 700 !important;
+        border-radius: 8px !important;
+        background-color: __BTN_BG__ !important;
+        color: __TEXT__ !important;
