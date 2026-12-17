@@ -9,7 +9,7 @@ import streamlit as st
 # CONFIGURAÇÃO DA PÁGINA
 # ==========================================
 st.set_page_config(
-    page_title="Sudoku Pro",
+    page_title="Sudoku Clássico",
     page_icon="🧩",
     layout="centered",
     initial_sidebar_state="collapsed",
@@ -19,103 +19,60 @@ RECORD_FILE = "sudoku_record.json"
 MAX_ERRORS = 3
 MAX_HINTS = 3
 
-# ==========================================
-# ESTILO CSS (OTIMIZADO PARA MOUSE E MOBILE TOUCH)
-# ==========================================
-st.markdown(
-    """
-    <style>
-        .main .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 2rem;
-            max-width: 520px;
-        }
-        /* Cabeçalho de métricas */
-        .metric-box {
-            background-color: #f0f2f6;
-            border-radius: 10px;
-            padding: 8px 12px;
-            text-align: center;
-            border: 1px solid #d1d5db;
-            margin-bottom: 10px;
-        }
-        .metric-label {
-            font-size: 0.75rem;
-            color: #4b5563;
-            font-weight: 600;
-            text-transform: uppercase;
-        }
-        .metric-value {
-            font-size: 1.15rem;
-            font-weight: 800;
-            color: #111827;
-        }
-        /* Ajuste de botões para touch */
-        div[data-testid="stButton"] > button {
-            width: 100%;
-            min-height: 44px;
-            padding: 0px !important;
-            font-size: 1.1rem !important;
-            font-weight: 700 !important;
-            border-radius: 6px !important;
-            transition: transform 0.08s ease;
-        }
-        div[data-testid="stButton"] > button:active {
-            transform: scale(0.95);
-        }
-        /* Espaçamento compacto do grid */
-        div[data-testid="column"] {
-            padding: 1.5px !important;
-        }
-        /* Destaque da grade 3x3 (separadores visuais) */
-        .row-gap {
-            height: 8px;
-        }
-        /* Mensagens de status */
-        .error-cell-banner {
-            background-color: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #ef4444;
-            border-radius: 8px;
-            padding: 8px;
-            text-align: center;
-            font-weight: 600;
-            margin: 8px 0;
-        }
-        .record-banner {
-            background-color: #dcfce7;
-            color: #166534;
-            border: 2px solid #22c55e;
-            border-radius: 10px;
-            padding: 14px;
-            text-align: center;
-            font-size: 1.25rem;
-            font-weight: 800;
-            margin: 12px 0;
-        }
-        .gameover-banner {
-            background-color: #fee2e2;
-            color: #991b1b;
-            border: 2px solid #ef4444;
-            border-radius: 10px;
-            padding: 14px;
-            text-align: center;
-            font-size: 1.25rem;
-            font-weight: 800;
-            margin: 12px 0;
-        }
-        .numpad-title {
-            text-align: center;
-            font-size: 0.9rem;
-            font-weight: 600;
-            color: #374151;
-            margin-top: 12px;
-            margin-bottom: 4px;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+THEMES = {
+    "Claro": {
+        "bg": "#f8fafc",
+        "card": "#ffffff",
+        "border_card": "#cbd5e1",
+        "text": "#0f172a",
+        "muted": "#475569",
+        "grid_outer": "#0f172a",
+        "grid_inner": "#94a3b8",
+        "cell_bg": "#ffffff",
+        "fixed_bg": "#e2e8f0",
+        "fixed_text": "#0f172a",
+        "player_text": "#1d4ed8",
+        "selected_bg": "#dbeafe",
+        "selected_border": "#2563eb",
+        "error_bg": "#fee2e2",
+        "error_text": "#b91c1c",
+        "error_border": "#dc2626",
+        "btn_bg": "#ffffff",
+        "btn_hover": "#f1f5f9",
+        "accent": "#2563eb",
+        "accent_text": "#ffffff",
+        "banner_ok_bg": "#dcfce7",
+        "banner_ok_text": "#166534",
+        "banner_err_bg": "#fee2e2",
+        "banner_err_text": "#991b1b",
+    },
+    "Escuro": {
+        "bg": "#0b1120",
+        "card": "#111827",
+        "border_card": "#334155",
+        "text": "#f8fafc",
+        "muted": "#94a3b8",
+        "grid_outer": "#e2e8f0",
+        "grid_inner": "#475569",
+        "cell_bg": "#0f172a",
+        "fixed_bg": "#1e293b",
+        "fixed_text": "#f8fafc",
+        "player_text": "#60a5fa",
+        "selected_bg": "#1d4ed8",
+        "selected_border": "#93c5fd",
+        "error_bg": "#450a0a",
+        "error_text": "#fca5a5",
+        "error_border": "#ef4444",
+        "btn_bg": "#1e293b",
+        "btn_hover": "#334155",
+        "accent": "#3b82f6",
+        "accent_text": "#ffffff",
+        "banner_ok_bg": "#052e16",
+        "banner_ok_text": "#86efac",
+        "banner_err_bg": "#450a0a",
+        "banner_err_text": "#fca5a5",
+    },
+}
 
 
 # ==========================================
@@ -181,15 +138,11 @@ def solve_board(board):
 
 
 def generate_puzzle(empty_per_box_min=3, empty_per_box_max=5):
-    """
-    Gera um Sudoku 9x9 completo e remove células garantindo que
-    NENHUMA das 9 grades (blocos 3x3) comece completa.
-    """
+    """Gera um Sudoku 9x9 válido garantindo que nenhuma grade 3x3 comece completa."""
     solution = [[0 for _ in range(9)] for _ in range(9)]
     solve_board(solution)
     puzzle = copy.deepcopy(solution)
 
-    # Garante que nenhuma grade 3x3 comece completa
     for box_r in range(0, 9, 3):
         for box_c in range(0, 9, 3):
             cells = [
@@ -207,7 +160,7 @@ def generate_puzzle(empty_per_box_min=3, empty_per_box_max=5):
 
 
 # ==========================================
-# INICIALIZAÇÃO E REINÍCIO DE ESTADO
+# INICIALIZAÇÃO E ESTADO
 # ==========================================
 def init_game():
     puzzle, solution = generate_puzzle(empty_per_box_min=3, empty_per_box_max=5)
@@ -223,7 +176,7 @@ def init_game():
     st.session_state.selected = None
     st.session_state.start_time = time.time()
     st.session_state.end_time = None
-    st.session_state.status = "playing"  # playing | won | gameover
+    st.session_state.status = "playing"
     st.session_state.new_record = False
     st.session_state.last_msg = ""
 
@@ -231,20 +184,178 @@ def init_game():
         st.session_state.best_time = load_record()
 
 
+if "theme_name" not in st.session_state:
+    st.session_state.theme_name = "Claro"
+
 if "board" not in st.session_state:
     init_game()
+
+t = THEMES[st.session_state.theme_name]
+
+
+# ==========================================
+# CSS TEMÁTICO (CLARO / ESCURO + TOUCH)
+# ==========================================
+st.markdown(
+    f"""
+    <style>
+        .stApp {{
+            background-color: {t["bg"]};
+            color: {t["text"]};
+        }}
+        .main .block-container {{
+            padding-top: 1.25rem;
+            padding-bottom: 2rem;
+            max-width: 500px;
+        }}
+        .header-wrap {{
+            background-color: {t["card"]};
+            border: 1px solid {t["border_card"]};
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }}
+        .game-title {{
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: {t["text"]};
+            margin: 0;
+            line-height: 1.2;
+        }}
+        .game-sub {{
+            font-size: 0.82rem;
+            color: {t["muted"]};
+            margin: 2px 0 0 0;
+        }}
+        .stat-box {{
+            background-color: {t["card"]};
+            border: 1px solid {t["border_card"]};
+            border-radius: 10px;
+            padding: 7px 6px;
+            text-align: center;
+        }}
+        .stat-label {{
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: {t["muted"]};
+        }}
+        .stat-val {{
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: {t["text"]};
+            margin-top: 2px;
+        }}
+        .board-shell {{
+            background-color: {t["grid_outer"]};
+            padding: 4px;
+            border-radius: 10px;
+            margin: 10px 0 14px 0;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+        }}
+        .board-grid {{
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            background-color: {t["grid_inner"]};
+            gap: 1px;
+            border: 2px solid {t["grid_outer"]};
+        }}
+        .cell-box {{
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1rem, 3.8vw, 1.35rem);
+            user-select: none;
+            background-color: {t["cell_bg"]};
+            color: {t["player_text"]};
+            font-weight: 600;
+        }}
+        .cell-fixed {{
+            background-color: {t["fixed_bg"]};
+            color: {t["fixed_text"]};
+            font-weight: 800;
+        }}
+        .cell-selected {{
+            background-color: {t["selected_bg"]} !important;
+            outline: 2px solid {t["selected_border"]};
+            outline-offset: -2px;
+            z-index: 2;
+        }}
+        .cell-error {{
+            background-color: {t["error_bg"]} !important;
+            color: {t["error_text"]} !important;
+            outline: 2px solid {t["error_border"]};
+            outline-offset: -2px;
+            font-weight: 800;
+            z-index: 3;
+        }}
+        .b-right-thick {{
+            border-right: 3px solid {t["grid_outer"]} !important;
+        }}
+        .b-bottom-thick {{
+            border-bottom: 3px solid {t["grid_outer"]} !important;
+        }}
+        /* Botões Streamlit para seleção de linha/coluna ou teclado touch */
+        div[data-testid="stButton"] > button {{
+            width: 100%;
+            min-height: 44px;
+            padding: 2px 6px !important;
+            font-size: 1rem !important;
+            font-weight: 700 !important;
+            border-radius: 8px !important;
+            background-color: {t["btn_bg"]} !important;
+            color: {t["text"]} !important;
+            border: 1px solid {t["border_card"]} !important;
+        }}
+        div[data-testid="stButton"] > button:hover {{
+            background-color: {t["btn_hover"]} !important;
+        }}
+        div[data-testid="stButton"] > button[kind="primary"] {{
+            background-color: {t["accent"]} !important;
+            color: {t["accent_text"]} !important;
+            border-color: {t["accent"]} !important;
+        }}
+        div[data-testid="column"] {{
+            padding: 2px !important;
+        }}
+        .banner-ok {{
+            background-color: {t["banner_ok_bg"]};
+            color: {t["banner_ok_text"]};
+            border: 1px solid {t["banner_ok_text"]};
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            font-weight: 800;
+            margin: 10px 0;
+        }}
+        .banner-err {{
+            background-color: {t["banner_err_bg"]};
+            color: {t["banner_err_text"]};
+            border: 1px solid {t["banner_err_text"]};
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            font-weight: 800;
+            margin: 10px 0;
+        }}
+        .section-caption {{
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: {t["muted"]};
+            margin: 8px 0 4px 0;
+            text-align: center;
+        }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ==========================================
 # AÇÕES DO JOGO
 # ==========================================
-def select_cell(r, c):
-    if st.session_state.status != "playing":
-        return
-    if not st.session_state.fixed[r][c]:
-        st.session_state.selected = (r, c)
-
-
 def check_victory():
     for r in range(9):
         for c in range(9):
@@ -270,11 +381,12 @@ def place_number(num: int):
     if st.session_state.status != "playing":
         return
     if st.session_state.selected is None:
-        st.session_state.last_msg = "Selecione uma célula vazia primeiro."
+        st.session_state.last_msg = "Selecione uma linha e coluna vazia primeiro."
         return
 
     r, c = st.session_state.selected
     if st.session_state.fixed[r][c]:
+        st.session_state.last_msg = "Essa célula é fixa e não pode ser alterada."
         return
 
     if num == 0:
@@ -300,7 +412,7 @@ def place_number(num: int):
             st.session_state.last_msg = ""
         else:
             st.session_state.last_msg = (
-                f"Erro! O número {num} não cabe nesta célula. "
+                f"Erro na célula ({r + 1}, {c + 1})! Número {num} incorreto. "
                 f"Restam {remaining} erro(s)."
             )
 
@@ -309,10 +421,9 @@ def use_hint():
     if st.session_state.status != "playing":
         return
     if st.session_state.hints_left <= 0:
-        st.session_state.last_msg = "Você não tem mais dicas disponíveis."
+        st.session_state.last_msg = "Sem dicas restantes."
         return
 
-    # Prioriza a célula selecionada se estiver vazia/errada
     target = None
     if st.session_state.selected is not None:
         sr, sc = st.session_state.selected
@@ -322,7 +433,6 @@ def use_hint():
         ):
             target = (sr, sc)
 
-    # Se não houver célula selecionada válida, escolhe uma aleatória vazia/errada
     if target is None:
         candidates = [
             (r, c)
@@ -340,27 +450,39 @@ def use_hint():
     st.session_state.errors_map[r][c] = False
     st.session_state.fixed[r][c] = True
     st.session_state.hints_left -= 1
-    st.session_state.selected = None
-    st.session_state.last_msg = f"Dica aplicada na linha {r + 1}, coluna {c + 1}."
+    st.session_state.selected = (r, c)
+    st.session_state.last_msg = f"Dica aplicada em Linha {r + 1}, Coluna {c + 1}."
 
     if check_victory():
         finish_victory()
 
 
 # ==========================================
-# INTERFACE PRINCIPAL
+# CABEÇALHO + SELETOR DE TEMA
 # ==========================================
-st.markdown(
-    "<h2 style='text-align: center; margin-bottom: 0.2rem;'>🧩 Sudoku</h2>",
-    unsafe_allow_html=True,
-)
-st.markdown(
-    "<p style='text-align: center; color: #6b7280; font-size: 0.85rem; margin-top: 0;'>"
-    "Toque ou clique em uma célula vazia e escolha o número (1 a 9).</p>",
-    unsafe_allow_html=True,
-)
+h_left, h_right = st.columns([2.2, 1.3])
+with h_left:
+    st.markdown(
+        "<div class='header-wrap'>"
+        "<div class='game-title'>🧩 Sudoku</div>"
+        "<div class='game-sub'>Grade 9×9 • 9 blocos de 3×3</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+with h_right:
+    chosen_theme = st.selectbox(
+        "Tema",
+        options=["Claro", "Escuro"],
+        index=0 if st.session_state.theme_name == "Claro" else 1,
+        label_visibility="collapsed",
+    )
+    if chosen_theme != st.session_state.theme_name:
+        st.session_state.theme_name = chosen_theme
+        st.rerun()
 
-# Painel de métricas
+# ==========================================
+# MÉTRICAS (TEMPO, RECORDE, ERROS, DICAS)
+# ==========================================
 elapsed_now = (
     st.session_state.end_time - st.session_state.start_time
     if st.session_state.end_time is not None
@@ -368,148 +490,172 @@ elapsed_now = (
 )
 errors_left = max(0, MAX_ERRORS - st.session_state.errors)
 
-m1, m2, m3, m4 = st.columns(4)
-with m1:
+s1, s2, s3, s4 = st.columns(4)
+with s1:
     st.markdown(
-        f"<div class='metric-box'><div class='metric-label'>Tempo</div>"
-        f"<div class='metric-value'>{format_time(elapsed_now)}</div></div>",
+        f"<div class='stat-box'><div class='stat-label'>Tempo</div>"
+        f"<div class='stat-val'>{format_time(elapsed_now)}</div></div>",
         unsafe_allow_html=True,
     )
-with m2:
+with s2:
     st.markdown(
-        f"<div class='metric-box'><div class='metric-label'>Recorde</div>"
-        f"<div class='metric-value'>{format_time(st.session_state.best_time)}</div></div>",
+        f"<div class='stat-box'><div class='stat-label'>Recorde</div>"
+        f"<div class='stat-val'>{format_time(st.session_state.best_time)}</div></div>",
         unsafe_allow_html=True,
     )
-with m3:
+with s3:
+    err_color = t["error_text"] if errors_left <= 1 else t["text"]
     st.markdown(
-        f"<div class='metric-box'><div class='metric-label'>Erros Rest.</div>"
-        f"<div class='metric-value' style='color: {'#dc2626' if errors_left <= 1 else '#111827'};'>"
-        f"{errors_left}/{MAX_ERRORS}</div></div>",
+        f"<div class='stat-box'><div class='stat-label'>Erros Rest.</div>"
+        f"<div class='stat-val' style='color:{err_color};'>{errors_left}/{MAX_ERRORS}</div></div>",
         unsafe_allow_html=True,
     )
-with m4:
+with s4:
     st.markdown(
-        f"<div class='metric-box'><div class='metric-label'>Dicas</div>"
-        f"<div class='metric-value'>{st.session_state.hints_left}/{MAX_HINTS}</div></div>",
+        f"<div class='stat-box'><div class='stat-label'>Dicas</div>"
+        f"<div class='stat-val'>{st.session_state.hints_left}/{MAX_HINTS}</div></div>",
         unsafe_allow_html=True,
     )
 
-# Banners de Fim de Jogo / Novo Recorde
+# ==========================================
+# AVISOS DE STATUS / FIM DE JOGO / RECORDE
+# ==========================================
 if st.session_state.status == "gameover":
     st.markdown(
-        "<div class='gameover-banner'>❌ Fim de jogo! Você ultrapassou o limite de 3 erros.</div>",
+        "<div class='banner-err'>❌ Fim de jogo! Você atingiu o limite de 3 erros.</div>",
         unsafe_allow_html=True,
     )
 elif st.session_state.status == "won":
     if st.session_state.new_record:
         st.markdown(
-            f"<div class='record-banner'>🏆 Novo recorde! Tempo: {format_time(elapsed_now)}</div>",
+            f"<div class='banner-ok'>🏆 Novo recorde! Concluído em {format_time(elapsed_now)}</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            f"<div class='record-banner'>🎉 Parabéns! Você completou em {format_time(elapsed_now)}</div>",
+            f"<div class='banner-ok'>🎉 Parabéns! Concluído em {format_time(elapsed_now)}</div>",
             unsafe_allow_html=True,
         )
 elif st.session_state.last_msg:
-    if "Erro!" in st.session_state.last_msg:
+    if "Erro" in st.session_state.last_msg:
         st.markdown(
-            f"<div class='error-cell-banner'>{st.session_state.last_msg}</div>",
+            f"<div class='banner-err'>{st.session_state.last_msg}</div>",
             unsafe_allow_html=True,
         )
     else:
         st.info(st.session_state.last_msg)
 
-# Renderização do Tabuleiro 9x9
+# ==========================================
+# TABULEIRO VISUAL 9x9 EM GRADE CLÁSSICA
+# ==========================================
+cells_html = []
 for r in range(9):
-    if r in (3, 6):
-        st.markdown("<div class='row-gap'></div>", unsafe_allow_html=True)
-
-    # Adiciona colunas espaçadoras finas para destacar as 9 grades 3x3
-    cols = st.columns([1, 1, 1, 0.18, 1, 1, 1, 0.18, 1, 1, 1])
-    col_indices = [0, 1, 2, 4, 5, 6, 8, 9, 10]
-
     for c in range(9):
         val = st.session_state.board[r][c]
         is_fixed = st.session_state.fixed[r][c]
         is_error = st.session_state.errors_map[r][c]
         is_selected = st.session_state.selected == (r, c)
 
-        # Rótulo visual com destaque para erro (vermelho) e seleção
-        if val == 0:
-            label = " "
-        elif is_error:
-            label = f"🔴 {val}"
-        elif is_selected:
-            label = f"[{val}]"
-        else:
-            label = str(val)
+        classes = ["cell-box"]
+        if is_fixed:
+            classes.append("cell-fixed")
+        if is_selected:
+            classes.append("cell-selected")
+        if is_error:
+            classes.append("cell-error")
+        if c in (2, 5):
+            classes.append("b-right-thick")
+        if r in (2, 5):
+            classes.append("b-bottom-thick")
 
-        if is_selected and val == 0:
-            label = "▪"
-
-        with cols[col_indices[c]]:
-            btn_type = "primary" if is_selected else "secondary"
-            st.button(
-                label,
-                key=f"cell_{r}_{c}",
-                type=btn_type,
-                disabled=(is_fixed or st.session_state.status != "playing"),
-                on_click=select_cell,
-                args=(r, c),
-            )
-
-# Teclado numérico touch-friendly (1 a 9 + Limpar)
-st.markdown("<div class='numpad-title'>Teclado Numérico</div>", unsafe_allow_html=True)
-n_cols1 = st.columns(5)
-for i, num in enumerate(range(1, 6)):
-    with n_cols1[i]:
-        st.button(
-            str(num),
-            key=f"num_{num}",
-            disabled=(st.session_state.status != "playing"),
-            on_click=place_number,
-            args=(num,),
+        display_char = str(val) if val != 0 else ("•" if is_selected else "&nbsp;")
+        cells_html.append(
+            f"<div class='{' '.join(classes)}'>{display_char}</div>"
         )
 
-n_cols2 = st.columns(5)
-for i, num in enumerate(range(6, 10)):
-    with n_cols2[i]:
+st.markdown(
+    f"<div class='board-shell'><div class='board-grid'>{''.join(cells_html)}</div></div>",
+    unsafe_allow_html=True,
+)
+
+# ==========================================
+# SELETOR DE CÉLULA (LINHA 1-9 + COLUNA 1-9)
+# ==========================================
+cur_r, cur_c = st.session_state.selected if st.session_state.selected else (0, 0)
+st.markdown(
+    f"<div class='section-caption'>Selecionar Célula — Linha: {cur_r + 1} | Coluna: {cur_c + 1}</div>",
+    unsafe_allow_html=True,
+)
+
+row_cols = st.columns(9)
+for r_idx in range(9):
+    with row_cols[r_idx]:
         st.button(
-            str(num),
-            key=f"num_{num}",
+            f"L{r_idx + 1}",
+            key=f"sel_row_{r_idx}",
+            type="primary" if cur_r == r_idx else "secondary",
+            disabled=(st.session_state.status != "playing"),
+            on_click=lambda rr=r_idx: st.session_state.update(
+                selected=(rr, cur_c), last_msg=""
+            ),
+        )
+
+col_cols = st.columns(9)
+for c_idx in range(9):
+    with col_cols[c_idx]:
+        st.button(
+            f"C{c_idx + 1}",
+            key=f"sel_col_{c_idx}",
+            type="primary" if cur_c == c_idx else "secondary",
+            disabled=(st.session_state.status != "playing"),
+            on_click=lambda cc=c_idx: st.session_state.update(
+                selected=(cur_r, cc), last_msg=""
+            ),
+        )
+
+# ==========================================
+# TECLADO NUMÉRICO (1 A 9 + LIMPAR)
+# ==========================================
+st.markdown("<div class='section-caption'>Preencher Número</div>", unsafe_allow_html=True)
+num_cols = st.columns(10)
+for n in range(1, 10):
+    with num_cols[n - 1]:
+        st.button(
+            str(n),
+            key=f"btn_num_{n}",
             disabled=(st.session_state.status != "playing"),
             on_click=place_number,
-            args=(num,),
+            args=(n,),
         )
-with n_cols2[4]:
+with num_cols[9]:
     st.button(
         "⌫",
-        key="num_clear",
-        help="Apagar célula selecionada",
+        key="btn_clear",
+        help="Limpar célula selecionada",
         disabled=(st.session_state.status != "playing"),
         on_click=place_number,
         args=(0,),
     )
 
-# Controles inferiores: Dica e Reiniciar
-st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-c_hint, c_reset = st.columns(2)
-with c_hint:
+# ==========================================
+# AÇÕES INFERIORES: DICA E REINICIAR
+# ==========================================
+st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+a1, a2 = st.columns(2)
+with a1:
     st.button(
         f"💡 Dica ({st.session_state.hints_left})",
-        key="btn_hint",
+        key="btn_hint_main",
         disabled=(
             st.session_state.status != "playing"
             or st.session_state.hints_left <= 0
         ),
         on_click=use_hint,
     )
-with c_reset:
+with a2:
     st.button(
         "🔄 Reiniciar Jogo",
-        key="btn_reset",
+        key="btn_reset_main",
         type="primary",
         on_click=init_game,
     )
